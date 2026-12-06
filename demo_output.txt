@@ -1,11 +1,11 @@
      track_name           artists     genres  language feeling  like_sim  skip_sim  bonus  score
-       假如真的再有約會         Adason Lo [cantopop] cantonese     sad     0.871     0.071    0.0  0.799
-          珍惜再會時         Anita Mui [cantopop] cantonese   happy     0.892     0.101    0.0  0.791
-       天才與白痴往日情           Sam Hui [cantopop] cantonese     sad     0.845     0.061    0.0  0.784
-   邊一個發明了ENCORE       Terence Lam [cantopop] cantonese   happy     0.898     0.121    0.0  0.777
-          獨身的理由 my little airport [cantopop] cantonese   happy     0.889     0.116    0.0  0.773
-        男神與寇比力克 my little airport [cantopop] cantonese     sad     0.896     0.128    0.0  0.768
-         直到人類滅亡 my little airport [cantopop] cantonese   happy     0.844     0.078    0.0  0.766
-  Shall We Talk        Eason Chan [cantopop] cantonese   happy     0.866     0.101    0.0  0.766
-梨渦淺笑(電影"發錢寒"插曲)               許冠英 [cantopop] cantonese   happy     0.891     0.138    0.0  0.753
-            囍帖街        Eason Chan [cantopop] cantonese     sad     0.865     0.113    0.0  0.752
+       假如真的再有約會         Adason Lo [cantopop] cantonese     sad     0.871     0.069    0.0  0.802
+          珍惜再會時         Anita Mui [cantopop] cantonese   happy     0.892     0.097    0.0  0.795
+       天才與白痴往日情           Sam Hui [cantopop] cantonese     sad     0.845     0.059    0.0  0.786
+   邊一個發明了ENCORE       Terence Lam [cantopop] cantonese   happy     0.898     0.115    0.0  0.783
+          獨身的理由 my little airport [cantopop] cantonese   happy     0.889     0.110    0.0  0.778
+        男神與寇比力克 my little airport [cantopop] cantonese     sad     0.896     0.124    0.0  0.772
+  Shall We Talk        Eason Chan [cantopop] cantonese   happy     0.866     0.096    0.0  0.771
+   下亞厘畢道 - Live my little airport [cantopop] cantonese   happy     0.872     0.104    0.0  0.768
+梨渦淺笑(電影"發錢寒"插曲)               許冠英 [cantopop] cantonese   happy     0.891     0.134    0.0  0.757
+            囍帖街        Eason Chan [cantopop] cantonese     sad     0.865     0.110    0.0  0.755

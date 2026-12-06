@@ -88,6 +88,34 @@ def shuffle_eval(df, X, rng, n_users=100, n_plays=20):
     return pd.Series({m: np.mean(v) for m, v in out.items()}, name="skip rate").round(3)
 
 
+def graded_eval(df, X, rng, n_users=150):
+    """Listener also skips 4 liked-genre songs near the end (tired of them, not a dislike),
+    and gives 'less like this' on 2 disliked-genre songs instead of skipping them."""
+    by_genre = df.explode("genres").groupby("genres").track_id.apply(np.array)
+    genres = [g for g in by_genre.index if len(by_genre[g]) > 500]
+    dur = df.set_index("track_id").duration_ms
+    t0 = pd.Timestamp("2026-12-06", tz="UTC")
+    rows = {"binary skips": [], "graded skips": [], "graded + less like this": []}
+    for _ in range(n_users):
+        liked, disliked = rng.choice(genres, 2, replace=False)
+        hist, _ = make_history(df, by_genre, liked, disliked, rng)
+        hist = hist[~hist.track_id.isin(by_genre[disliked])]  # replace S skips below
+        late = rng.choice(np.setdiff1d(by_genre[liked], hist.track_id), 4, replace=False)
+        hist = pd.concat([hist, pd.DataFrame(
+            [(t, t0 - pd.Timedelta(days=1), int(0.85 * dur[t]), True) for t in late],
+            columns=hist.columns)])
+        bad = rng.choice(by_genre[disliked], 2, replace=False)
+        early = pd.DataFrame([(t, t0, 3_000, True) for t in bad], columns=hist.columns)
+        for name, h, kw in [("binary skips", pd.concat([hist, early]), {"graded": False}),
+                            ("graded skips", pd.concat([hist, early]), {}),
+                            ("graded + less like this", hist, {"less_like": set(bad)})]:
+            r = recommend(df, X, h, **kw)
+            rows[name].append((r.genres.apply(lambda g: liked in g).mean(),
+                               r.genres.apply(lambda g: disliked in g).mean()))
+    return pd.DataFrame({m: np.mean(v, axis=0) for m, v in rows.items()},
+                        index=["hit@10", "skip@10"]).T.round(3)
+
+
 if __name__ == "__main__":
     rng = np.random.default_rng(42)
     df = load_catalogue()
@@ -103,4 +131,6 @@ if __name__ == "__main__":
     print(f"Near-miss pairs, similar sound but different language ({N_USERS} listeners)")
     print(run(df, X, X0, T, near_pairs, rng).to_string(), "\n")
     print("Random play, listener skips songs not matching today's feeling (100 listeners x 20 plays)")
-    print(shuffle_eval(df, X, rng).to_string())
+    print(shuffle_eval(df, X, rng).to_string(), "\n")
+    print("Late skips of liked songs + 2 disliked songs (150 listeners)")
+    print(graded_eval(df, X, rng).to_string())
