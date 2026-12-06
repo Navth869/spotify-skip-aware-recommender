@@ -50,14 +50,15 @@ def gfg(df, T, seed_idx, heard, k=10):
 def run(df, X, X0, T, pairs, rng):
     by_genre = df.explode("genres").groupby("genres").track_id.apply(np.array)
     pos = {t: i for i, t in enumerate(df.track_id)}
-    res = {m: [] for m in ["gfg", "no_skip", "ours", "ours_no_genre"]}
+    res = {m: [] for m in ["gfg", "no_skip", "ours_hand_set_lambda_1", "ours", "ours_no_genre"]}
     for liked, skipped in pairs:
         hist, loop_song = make_history(df, by_genre, liked, skipped, rng)
         heard = [pos[t] for t in hist.track_id]
         recs = {"gfg": gfg(df, T, pos[loop_song], heard),
                 "no_skip": recommend(df, X, hist, lam=0.0),
-                "ours": recommend(df, X, hist, lam=1.0),
-                "ours_no_genre": recommend(df, X0, hist, lam=1.0)}
+                "ours_hand_set_lambda_1": recommend(df, X, hist, lam=1.0),
+                "ours": recommend(df, X, hist),
+                "ours_no_genre": recommend(df, X0, hist)}
         for m, r in recs.items():
             res[m].append((r.genres.apply(lambda g: liked in g).mean(),
                            r.genres.apply(lambda g: skipped in g).mean()))
@@ -76,7 +77,7 @@ def shuffle_eval(df, X, rng, n_users=100, n_plays=20):
         hist, _ = make_history(df, by_genre, liked, rng.choice(genres), rng)
         mood = rng.choice(df[df.genres.apply(lambda g: liked in g)].feeling)
         for mode in out:
-            sh = Shuffle(Scorer(df, X, hist), seed=u)
+            sh = Shuffle(Scorer(df, X, hist), seed=u, explore=0.0)
             skips = 0
             for _ in range(n_plays):
                 i = sh.next()
@@ -84,6 +85,8 @@ def shuffle_eval(df, X, rng, n_users=100, n_plays=20):
                     skips += 1
                     if mode == "rescored":
                         sh.skip(i)
+                elif mode == "rescored":
+                    sh.played(i)
             out[mode].append(skips / n_plays)
     return pd.Series({m: np.mean(v) for m, v in out.items()}, name="skip rate").round(3)
 
@@ -116,6 +119,63 @@ def graded_eval(df, X, rng, n_users=150):
                         index=["hit@10", "skip@10"]).T.round(3)
 
 
+def diversity_eval(df, X, rng, n_users=100, levels=(1.0, 0.9, 0.8, 0.7, 0.6)):
+    """Trade-off of MMR re-ranking: relevance (hit@10) vs variety of the top 10."""
+    by_genre = df.explode("genres").groupby("genres").track_id.apply(np.array)
+    genres = [g for g in by_genre.index if len(by_genre[g]) > 500]
+    res = {d: [] for d in levels}
+    for _ in range(n_users):
+        liked, disliked = rng.choice(genres, 2, replace=False)
+        hist, _ = make_history(df, by_genre, liked, disliked, rng)
+        sc = Scorer(df, X, hist)
+        for d in levels:
+            r = sc.top(10, diversity=d)
+            idx = list(r.index)
+            S = (X[idx] @ X[idx].T).toarray()
+            res[d].append((r.genres.apply(lambda g: liked in g).mean(),
+                           1 - S[np.triu_indices(len(idx), 1)].mean(),
+                           r.artists.nunique(), r.feeling.nunique()))
+    out = pd.DataFrame({d: np.mean(v, axis=0) for d, v in res.items()},
+                       index=["hit@10", "list diversity", "artists", "feelings"]).T
+    out.index.name = "DIVERSITY"
+    return out.round(3)
+
+
+def explore_eval(df, X, rng, n_users=100, n_plays=30, levels=(0.0, 0.1, 0.2)):
+    """Listener also likes a nearby genre L2 that is absent from the history.
+    Plays L or L2 songs to the end, skips anything else at once."""
+    by_genre = df.explode("genres").groupby("genres").track_id.apply(np.array)
+    genres = [g for g in by_genre.index if len(by_genre[g]) > 500]
+    pos = {t: i for i, t in enumerate(df.track_id)}
+    cent = {g: np.asarray(X[[pos[t] for t in by_genre[g]]].mean(0)).ravel() for g in genres}
+    res = {e: [] for e in levels}
+    for u in range(n_users):
+        liked, disliked = rng.choice(genres, 2, replace=False)
+        near = sorted((g for g in genres if g not in (liked, disliked)),
+                      key=lambda g: -cent[g] @ cent[liked])
+        hidden = near[rng.integers(1, 6)]  # 2nd-6th closest genre
+        hist, _ = make_history(df, by_genre, liked, disliked, rng)
+        hist = hist[~hist.track_id.isin(by_genre[hidden])]
+        for e in levels:
+            sh = Shuffle(Scorer(df, X, hist), seed=u, explore=e)
+            skips = found = 0
+            for _ in range(n_plays):
+                i = sh.next()
+                g = df.genres.iat[i]
+                if hidden in g:
+                    found += 1
+                if liked in g or hidden in g:
+                    sh.played(i)
+                else:
+                    skips += 1
+                    sh.skip(i)
+            res[e].append((skips / n_plays, found))
+    out = pd.DataFrame({e: np.mean(v, axis=0) for e, v in res.items()},
+                       index=["skip rate", "hidden-genre songs found"]).T
+    out.index.name = "EXPLORE"
+    return out.round(3)
+
+
 if __name__ == "__main__":
     rng = np.random.default_rng(42)
     df = load_catalogue()
@@ -133,4 +193,8 @@ if __name__ == "__main__":
     print("Random play, listener skips songs not matching today's feeling (100 listeners x 20 plays)")
     print(shuffle_eval(df, X, rng).to_string(), "\n")
     print("Late skips of liked songs + 2 disliked songs (150 listeners)")
-    print(graded_eval(df, X, rng).to_string())
+    print(graded_eval(df, X, rng).to_string(), "\n")
+    print("Diversity re-ranking on random pairs (100 listeners)")
+    print(diversity_eval(df, X, rng).to_string(), "\n")
+    print(f"Exploration in random play: hidden nearby genre, 30 plays (100 listeners)")
+    print(explore_eval(df, X, rng).to_string())

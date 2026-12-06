@@ -1,23 +1,41 @@
 Random liked/disliked genres (150 listeners)
-               hit@10  skip@10
-gfg             0.747    0.009
-no_skip         1.000    0.005
-ours            0.999    0.001
-ours_no_genre   0.607    0.007 
+                        hit@10  skip@10
+gfg                      0.747    0.009
+no_skip                  1.000    0.005
+ours_hand_set_lambda_1   0.995    0.001
+ours                     0.999    0.002
+ours_no_genre            0.753    0.005 
 
 Near-miss pairs, similar sound but different language (150 listeners)
-               hit@10  skip@10
-gfg             0.722    0.066
-no_skip         1.000    0.009
-ours            0.999    0.000
-ours_no_genre   0.865    0.023 
+                        hit@10  skip@10
+gfg                      0.722    0.066
+no_skip                  1.000    0.010
+ours_hand_set_lambda_1   0.996    0.000
+ours                     0.999    0.000
+ours_no_genre            0.905    0.026 
 
 Random play, listener skips songs not matching today's feeling (100 listeners x 20 plays)
-static      0.498
+static      0.490
 rescored    0.232 
 
 Late skips of liked songs + 2 disliked songs (150 listeners)
                          hit@10  skip@10
-binary skips              0.633    0.001
-graded skips              1.000    0.000
-graded + less like this   0.998    0.000
+binary skips              0.946      0.0
+graded skips              1.000      0.0
+graded + less like this   0.999      0.0 
+
+Diversity re-ranking on random pairs (100 listeners)
+           hit@10  list diversity  artists  feelings
+DIVERSITY                                           
+1.0         0.998           0.107     6.36      1.37
+0.9         0.999           0.120     6.41      1.44
+0.8         0.998           0.139     6.57      1.64
+0.7         0.995           0.177     6.56      1.90
+0.6         0.986           0.230     6.81      2.21 
+
+Exploration in random play: hidden nearby genre, 30 plays (100 listeners)
+         skip rate  hidden-genre songs found
+EXPLORE                                     
+0.0          0.005                      0.08
+0.1          0.063                      0.26
+0.2          0.125                      0.43

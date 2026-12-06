@@ -2,7 +2,7 @@
 import pandas as pd
 
 from recommend import (ARTIST_WINDOW_DAYS, LESS_LIKE_WEIGHT, LIBRARY_RESET_DAYS,
-                       LIBRARY_SKIP_WEIGHT, signals)
+                       LATER_SKIP_RATIO, LIBRARY_SKIP_WEIGHT, signals)
 
 NOW = pd.Timestamp("2026-12-06", tz="UTC")
 
@@ -46,18 +46,15 @@ assert sc.bonus[4] == 0              # B skipped this month -> no bonus
 hist_old = h([("a1", days(10), 200_000, False), ("b1", days(10), 200_000, False),
               ("b1", days(ARTIST_WINDOW_DAYS + 5), 5_000, True)])
 assert Scorer(cat, X, hist_old).bonus[4] == ARTIST_BONUS  # skip outside window -> bonus back
-# graded skips: early skip ~ full penalty, late skip small penalty
-def dh(rows):
-    d = h(rows)
-    d["duration_ms"] = 200_000
-    return d
+# graded skips (learned step): under 30 s = 1, later = LATER_SKIP_RATIO
+dh = h
 _, w, _ = signals(dh([("early", days(1), 4_000, True), ("late", days(1), 170_000, True)]))
-assert abs(w["early"] - 0.98) < 1e-9 and abs(w["late"] - 0.15) < 1e-9
+assert w["early"] == 1.0 and w["late"] == LATER_SKIP_RATIO
 _, w, _ = signals(dh([("late", days(1), 170_000, True)]), graded=False)
 assert w["late"] == 1.0
 # graded Liked Songs skip = 0.3 x severity
 _, w, _ = signals(dh([("a", days(1), 100_000, True)]), library={"a"})
-assert abs(w["a"] - LIBRARY_SKIP_WEIGHT * 0.5) < 1e-9
+assert abs(w["a"] - LIBRARY_SKIP_WEIGHT * LATER_SKIP_RATIO) < 1e-9
 # a late skip of a played song no longer outweighs the play
 liked, w, _ = signals(dh([("a", days(1), 200_000, False), ("a", days(1), 180_000, True)]))
 assert "a" in liked.index and "a" not in w.index
@@ -76,5 +73,11 @@ assert sc.bonus[2] == 0 and sc.skip_sim[2] == LESS_LIKE_WEIGHT
 # only early skips cancel the artist bonus
 sc = Scorer(cat2, X, h([("a1", days(3), 200_000, False), ("a1", days(1), 190_000, True)]))
 assert sc.bonus[2] == ARTIST_BONUS
+
+# a completed play moves the liked profile toward that song
+sc = Scorer(cat2, X, h([("a1", days(3), 200_000, False)]))
+before = sc.like_sim[3]
+sc.add_play(3)
+assert sc.like_sim[3] > before
 
 print("all checks passed")

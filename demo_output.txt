@@ -1,11 +1,11 @@
-     track_name           artists     genres  language feeling  like_sim  skip_sim  bonus  score
-       假如真的再有約會         Adason Lo [cantopop] cantonese     sad     0.871     0.069    0.0  0.802
-          珍惜再會時         Anita Mui [cantopop] cantonese   happy     0.892     0.097    0.0  0.795
-       天才與白痴往日情           Sam Hui [cantopop] cantonese     sad     0.845     0.059    0.0  0.786
-   邊一個發明了ENCORE       Terence Lam [cantopop] cantonese   happy     0.898     0.115    0.0  0.783
-          獨身的理由 my little airport [cantopop] cantonese   happy     0.889     0.110    0.0  0.778
-        男神與寇比力克 my little airport [cantopop] cantonese     sad     0.896     0.124    0.0  0.772
-  Shall We Talk        Eason Chan [cantopop] cantonese   happy     0.866     0.096    0.0  0.771
-   下亞厘畢道 - Live my little airport [cantopop] cantonese   happy     0.872     0.104    0.0  0.768
-梨渦淺笑(電影"發錢寒"插曲)               許冠英 [cantopop] cantonese   happy     0.891     0.134    0.0  0.757
-            囍帖街        Eason Chan [cantopop] cantonese     sad     0.865     0.110    0.0  0.755
+     track_name           artists     genres  language   feeling  like_sim  skip_sim  bonus  score
+          珍惜再會時         Anita Mui [cantopop] cantonese     happy     0.892     0.101    0.0  0.832
+            吳哥窟           Kary Ng [cantopop] cantonese       sad     0.880     0.269    0.1  0.819
+           反對無效            MC 張天賦 [cantopop] cantonese energetic     0.805     0.180    0.1  0.797
+       假如真的再有約會         Adason Lo [cantopop] cantonese       sad     0.871     0.071    0.0  0.828
+        Frenemy  MC 張天賦;Kaho Hung [cantopop] cantonese     happy     0.848     0.206    0.1  0.824
+   邊一個發明了ENCORE       Terence Lam [cantopop] cantonese     happy     0.898     0.121    0.0  0.825
+        男神與寇比力克 my little airport [cantopop] cantonese       sad     0.896     0.128    0.0  0.819
+          獨身的理由 my little airport [cantopop] cantonese     happy     0.889     0.116    0.0  0.819
+梨渦淺笑(電影"發錢寒"插曲)               許冠英 [cantopop] cantonese     happy     0.891     0.138    0.0  0.808
+       天才與白痴往日情           Sam Hui [cantopop] cantonese       sad     0.845     0.061    0.0  0.808

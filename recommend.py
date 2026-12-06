@@ -3,14 +3,17 @@
   liked profile  = recency-weighted centroid of songs played to the end,
                    so a song looped 5 times counts 5x
   skip penalty   = weighted similarity to the closest skipped song.
-                   Graded: weight = 1 - share of the song played, so a skip
-                   at 3 s counts ~1 and a skip near the end counts little.
+                   Graded, learned from real Spotify skips (learn_weights.py):
+                   a skip under 30 s counts 1, any later skip 0.3.
                    Liked Songs skips x0.3 and reset after 7 days (mood skip).
   less like this = explicit "not for me": weight 1.5, never expires,
                    removes the song from the liked profile and the artist bonus
   artist bonus   = +ARTIST_BONUS for artists you played with no skip of
                    them in the last ARTIST_WINDOW_DAYS
   score          = sim(liked profile) - LAMBDA * skip penalty + artist bonus
+  top-k          = diversity re-ranking (MMR) of the best 300
+  random play    = score-weighted draws, re-scored after every song;
+                   optional exploration (--explore 0.1) for discovering new genres
 
 Usage:
   python recommend.py                          # demo with a made-up history
@@ -29,13 +32,16 @@ from features import build_features, load_catalogue
 
 SKIP_MS = 30_000          # played less than 30 s = skip
 HALF_LIFE_DAYS = 14       # a play two weeks ago counts half as much as today
-LAMBDA = 1.0              # strength of the skip penalty
+LAMBDA = 0.6              # skip penalty strength, learned (90% CI 0.53-0.65)
+LATER_SKIP_RATIO = 0.3    # skip after 30 s vs under 30 s, learned (learned_weights.json)
 LIBRARY_SKIP_WEIGHT = 0.3 # skipping a Liked Songs track is a weaker signal
 LIBRARY_RESET_DAYS = 7    # ... and is forgotten after a week
 ARTIST_BONUS = 0.1        # same-singer boost
 ARTIST_WINDOW_DAYS = 30   # a skip of the artist in this window cancels the boost
 MAX_PER_ARTIST = 3        # keep the list from becoming one artist
 LESS_LIKE_WEIGHT = 1.5    # stronger than any skip (max graded skip = 1)
+DIVERSITY = 0.8           # MMR trade-off: 1 = pure score, lower = more varied list
+MMR_POOL = 300
 ARTIST_BLOCK_SEVERITY = 0.5  # only early skips (< half played) cancel the artist bonus
 
 
@@ -43,12 +49,13 @@ def artists_of(s):
     return set(s.split(";"))
 
 
-def severity(ms_played, duration_ms, graded=True):
-    """How strong a skip is: 1 = skipped at once, ~0 = skipped at the very end."""
+def severity(ms_played, graded=True):
+    """How strong a skip is. Real Spotify skips show a step, not a slope:
+    a very brief skip carries ~3x the signal of any later one (learn_weights.py)."""
+    ms = np.asarray(ms_played, dtype=float)
     if not graded:
-        return np.ones(len(ms_played))
-    frac = (ms_played / duration_ms).fillna(0).clip(0, 1)  # unknown duration -> full skip
-    return (1 - frac).values
+        return np.ones(len(ms))
+    return np.where(ms < SKIP_MS, 1.0, LATER_SKIP_RATIO)
 
 
 def signals(history, library=frozenset(), less_like=frozenset(), graded=True):
@@ -60,8 +67,7 @@ def signals(history, library=frozenset(), less_like=frozenset(), graded=True):
     h["age"] = (now - h.ts).dt.total_seconds() / 86400
     h["is_skip"] = h.skipped.fillna(False).astype(bool) | (h.ms_played < SKIP_MS)
     h["w"] = 0.5 ** (h.age / HALF_LIFE_DAYS)
-    dur = h["duration_ms"] if "duration_ms" in h else pd.Series(np.nan, index=h.index)
-    h["sev"] = np.where(h.is_skip, severity(h.ms_played, dur, graded), 0.0)
+    h["sev"] = np.where(h.is_skip, severity(h.ms_played, graded), 0.0)
     h["ws"] = h.w * h.sev  # recency x severity
     like = h[~h.is_skip].groupby("track_id").w.sum()
     skip = h[h.is_skip].groupby("track_id").ws.sum()
@@ -91,12 +97,10 @@ class Scorer:
         self.pos = {t: i for i, t in enumerate(df.track_id)}
         less_like = {t for t in less_like if t in self.pos}
         history = history[history.track_id.isin(self.pos)].copy()
-        if "duration_ms" in df:
-            history["duration_ms"] = history.track_id.map(df.set_index("track_id").duration_ms)
         liked, skip_w, h = signals(history, self.library, less_like, graded)
         li = np.array([self.pos[t] for t in liked.index])
-        profile = normalize(np.asarray(X[li].T @ liked.values).reshape(1, -1))
-        self.like_sim = np.asarray(X @ profile.T).ravel()
+        self.pvec = np.asarray(X[li].T @ liked.values).ravel()
+        self._update_like()
         self.skip_sim = np.zeros(len(df))
         for t, w in skip_w.items():
             self.add_skip(self.pos[t], w)
@@ -111,6 +115,14 @@ class Scorer:
         self.bonus = artist_bonus * df.artists.apply(lambda a: bool(artists_of(a) & good)).values
         self.heard = {self.pos[t] for t in history.track_id} | {self.pos[t] for t in less_like}
         self.artist_bonus = artist_bonus
+
+    def _update_like(self):
+        self.like_sim = np.asarray(self.X @ normalize(self.pvec.reshape(1, -1)).T).ravel()
+
+    def add_play(self, i, w=1.0):
+        """A song played to the end joins the liked profile, like one play in history."""
+        self.pvec = self.pvec + w * self.X[i].toarray().ravel()
+        self._update_like()
 
     def add_skip(self, i, w=1.0):
         """Apply one skip: penalty = max over skips of w * cos(song, skipped song)."""
@@ -131,15 +143,24 @@ class Scorer:
         s[list(self.heard)] = -np.inf  # never re-recommend heard songs
         return s
 
-    def top(self, k=10):
-        s, picked, count = self.scores(), [], {}
-        for i in np.argsort(-s):
-            a = self.df.artists.iat[i]
-            if count.get(a, 0) < MAX_PER_ARTIST:
-                picked.append(i)
-                count[a] = count.get(a, 0) + 1
-            if len(picked) == k:
-                break
+    def top(self, k=10, diversity=DIVERSITY):
+        """Maximal marginal relevance: each pick maximises
+        diversity * score - (1 - diversity) * max sim(already picked)."""
+        s = self.scores()
+        pool = np.argsort(-s)[:MMR_POOL]
+        S = (self.X[pool] @ self.X[pool].T).toarray()
+        picked, count, max_sim = [], {}, np.zeros(len(pool))
+        free = np.ones(len(pool), bool)
+        while len(picked) < k and free.any():
+            gain = np.where(free, diversity * s[pool] - (1 - diversity) * max_sim, -np.inf)
+            j = int(np.argmax(gain))
+            free[j] = False
+            a = self.df.artists.iat[pool[j]]
+            if count.get(a, 0) >= MAX_PER_ARTIST:
+                continue
+            count[a] = count.get(a, 0) + 1
+            picked.append(pool[j])
+            max_sim = np.maximum(max_sim, S[j])
         return self.table(picked, s)
 
     def table(self, idx, s):
@@ -150,30 +171,39 @@ class Scorer:
 
 
 def recommend(df, X, history, k=10, lam=LAMBDA, library=frozenset(), artist_bonus=ARTIST_BONUS,
-              less_like=frozenset(), graded=True):
-    return Scorer(df, X, history, library, lam, artist_bonus, less_like, graded).top(k)
+              less_like=frozenset(), graded=True, diversity=DIVERSITY):
+    return Scorer(df, X, history, library, lam, artist_bonus, less_like, graded).top(k, diversity)
 
 
 class Shuffle:
     """Random-play mode: draw from the best POOL songs at random, weighted by score.
-    A skip removes the song, applies its penalty once, and re-scores the rest."""
+    With probability EXPLORE draw instead from ranks POOL..EXPLORE_POOL, songs a bit
+    outside your usual taste. A skip removes the song, applies its penalty once and
+    re-scores; a song played to the end joins the liked profile (so a discovery sticks)."""
 
-    POOL, TEMP = 200, 0.05
+    POOL, TEMP, EXPLORE, EXPLORE_POOL = 200, 0.05, 0.0, 2000  # explore is opt-in, see README
 
-    def __init__(self, scorer, seed=0):
-        self.sc, self.rng = scorer, np.random.default_rng(seed)
+    def __init__(self, scorer, seed=0, explore=EXPLORE):
+        self.sc, self.rng, self.explore = scorer, np.random.default_rng(seed), explore
 
     def next(self):
         s = self.sc.scores()
-        pool = np.argsort(-s)[:self.POOL]
-        p = np.exp((s[pool] - s[pool].max()) / self.TEMP)
-        i = int(self.rng.choice(pool, p=p / p.sum()))
+        order = np.argsort(-s)
+        if self.rng.random() < self.explore:
+            i = int(self.rng.choice(order[self.POOL:self.EXPLORE_POOL]))
+        else:
+            pool = order[:self.POOL]
+            p = np.exp((s[pool] - s[pool].max()) / self.TEMP)
+            i = int(self.rng.choice(pool, p=p / p.sum()))
         self.sc.heard.add(i)  # played or skipped, it leaves the queue
         return i
 
+    def played(self, i):
+        self.sc.add_play(i)
+
     def skip(self, i, ms_played=0):
         """ms_played: how far into the song the skip came (graded penalty)."""
-        sev = severity(pd.Series([ms_played]), pd.Series([self.sc.df.duration_ms.iat[i]]))[0]
+        sev = severity([ms_played])[0]
         w = LIBRARY_SKIP_WEIGHT if self.sc.df.track_id.iat[i] in self.sc.library else 1.0
         self.sc.add_skip(i, w * sev)
 
@@ -222,6 +252,8 @@ if __name__ == "__main__":
     ap.add_argument("--shuffle", action="store_true", help="random-play demo: today's mood is sad, skip anything else")
     ap.add_argument("--less-like-this", nargs="*", default=[], metavar="TRACK",
                     help="track ids or spotify:track: uris you never want this kind of song from")
+    ap.add_argument("--explore", type=float, default=Shuffle.EXPLORE,
+                    help="random play: share of picks from outside your usual taste, e.g. 0.1")
     ap.add_argument("-k", type=int, default=10)
     a = ap.parse_args()
     pd.set_option("display.width", 200)
@@ -236,11 +268,10 @@ if __name__ == "__main__":
     if not a.shuffle:
         print(sc.top(a.k).to_string(index=False))
     else:
-        sh = Shuffle(sc)
+        sh = Shuffle(sc, explore=a.explore)
         for n in range(a.k):
             i = sh.next()
             r = df.iloc[i]
             skip = r.feeling != "sad"
             print(f"{n + 1:2d}. {'SKIP' if skip else 'play'}  {r.feeling:9s} {r.artists[:20]:20s} {r.track_name[:40]}")
-            if skip:
-                sh.skip(i)
+            sh.skip(i) if skip else sh.played(i)

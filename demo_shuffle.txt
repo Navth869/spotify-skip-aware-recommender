@@ -1,15 +1,15 @@
- 1. play  sad       my little airport    廣州足浴一夜 - Live
- 2. play  sad       Eason Chan           囍帖街
- 3. SKIP  happy     Anita Mui            珍惜再會時
- 4. play  sad       Kary Ng              逼得太緊
- 5. play  sad       Daniel Chan          要知道你的感覺
- 6. SKIP  intense   C AllStar            再不再見
- 7. play  sad       HANA                 但願人長久 - 劇集 "跳躍生命線" 插曲
- 8. play  sad       HANA                 說過放下 - 電視劇《錦繡南歌》主題曲
- 9. play  sad       Anthony Wong         暗湧 - 電影"愈快樂愈墮落"歌曲
-10. play  sad       Hins Cheung;Keeva Ma 石徑
-11. play  sad       Kay Tse              鍾無艷
-12. play  sad       MC 張天賦               乾
-13. play  sad       my little airport    麥記最後一夜
-14. play  sad       Leo Ku;MC 張天賦        自我安慰
-15. SKIP  energetic Jay Fung             世界劇團
+ 1. SKIP  happy     my little airport    Edward, Had You Ever Thought That the En
+ 2. play  sad       Kary Ng              我本人
+ 3. play  sad       Leo Ku               必殺技
+ 4. play  sad       Raymond Lam          愛不疚 - (劇集 "溏心風暴之家好月圓" 片尾曲)
+ 5. play  sad       Eason Chan           紅玫瑰(國)
+ 6. play  sad       Kary Ng              吳哥窟
+ 7. play  sad       Kary Ng              逼得太緊
+ 8. play  sad       Eason Chan           白玫瑰
+ 9. play  sad       Eason Chan           你的背包
+10. play  sad       Denise Ho            勞斯.萊斯
+11. play  sad       Sammi Cheng          心事
+12. play  sad       Hacken Lee;Shirley K 依然相愛
+13. play  sad       Chilam               永遠愛著你
+14. play  sad       Sally Yeh            祝福
+15. play  sad       Hins Cheung          百年樹木
