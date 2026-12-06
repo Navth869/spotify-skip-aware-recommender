@@ -10,7 +10,7 @@ For 10 recommendations we report
 Methods
   gfg      - GeeksforGeeks tutorial: TF-IDF(genre+artist+title), cosine to the most-looped song
   no_skip  - our features, liked profile only (LAMBDA = 0)
-  ours     - liked profile minus skip penalty (LAMBDA = 1)
+  ours     - liked profile minus skip penalty (LAMBDA = 1) plus same-singer bonus
   ours_no_genre - same as ours but the genre block is switched off, so the
                   model must work from language, theme and sound alone.
                   This is the fairer test: genre is also the ground truth.
@@ -20,7 +20,7 @@ import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from features import WEIGHTS, build_features, load_catalogue
-from recommend import recommend
+from recommend import Scorer, Shuffle, recommend
 
 N_USERS = 150
 NEAR_PAIRS = [("cantopop", "mandopop"), ("j-pop", "k-pop"), ("k-pop", "j-pop"),
@@ -65,6 +65,29 @@ def run(df, X, X0, T, pairs, rng):
                         index=["hit@10", "skip@10"]).T.round(3)
 
 
+def shuffle_eval(df, X, rng, n_users=100, n_plays=20):
+    """Random play when today's mood differs: the listener skips any song whose
+    feeling is not today's mood. Re-scoring after each skip vs a static queue."""
+    by_genre = df.explode("genres").groupby("genres").track_id.apply(np.array)
+    genres = [g for g in by_genre.index if len(by_genre[g]) > 500]
+    out = {"static": [], "rescored": []}
+    for u in range(n_users):
+        liked = rng.choice(genres)
+        hist, _ = make_history(df, by_genre, liked, rng.choice(genres), rng)
+        mood = rng.choice(df[df.genres.apply(lambda g: liked in g)].feeling)
+        for mode in out:
+            sh = Shuffle(Scorer(df, X, hist), seed=u)
+            skips = 0
+            for _ in range(n_plays):
+                i = sh.next()
+                if df.feeling.iat[i] != mood:
+                    skips += 1
+                    if mode == "rescored":
+                        sh.skip(i)
+            out[mode].append(skips / n_plays)
+    return pd.Series({m: np.mean(v) for m, v in out.items()}, name="skip rate").round(3)
+
+
 if __name__ == "__main__":
     rng = np.random.default_rng(42)
     df = load_catalogue()
@@ -78,4 +101,6 @@ if __name__ == "__main__":
     print(f"Random liked/disliked genres ({N_USERS} listeners)")
     print(run(df, X, X0, T, random_pairs, rng).to_string(), "\n")
     print(f"Near-miss pairs, similar sound but different language ({N_USERS} listeners)")
-    print(run(df, X, X0, T, near_pairs, rng).to_string())
+    print(run(df, X, X0, T, near_pairs, rng).to_string(), "\n")
+    print("Random play, listener skips songs not matching today's feeling (100 listeners x 20 plays)")
+    print(shuffle_eval(df, X, rng).to_string())
