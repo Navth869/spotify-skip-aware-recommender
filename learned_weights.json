@@ -1,0 +1,55 @@
+{
+  "lambda": {
+    "skip_very": 0.5995,
+    "skip_brief": 0.1168,
+    "skip_late": 0.2485
+  },
+  "lambda_ci90": {
+    "skip_very": [
+      0.53,
+      0.65
+    ],
+    "skip_brief": [
+      0.098,
+      0.191
+    ],
+    "skip_late": [
+      0.18,
+      0.291
+    ]
+  },
+  "LAMBDA": 0.6,
+  "LATER_SKIP_RATIO": 0.3,
+  "metrics": [
+    {
+      "model": "previous track skipped (baseline)",
+      "AUC": 0.734,
+      "accuracy": 0.735
+    },
+    {
+      "model": "content only",
+      "AUC": 0.697,
+      "accuracy": 0.65
+    },
+    {
+      "model": "content + context",
+      "AUC": 0.774,
+      "accuracy": 0.736
+    },
+    {
+      "model": "+ short-term session profile",
+      "AUC": 0.777,
+      "accuracy": 0.736
+    },
+    {
+      "model": "gradient boosting, no short-term profile",
+      "AUC": 0.8,
+      "accuracy": 0.74
+    },
+    {
+      "model": "gradient boosting, all features",
+      "AUC": 0.805,
+      "accuracy": 0.745
+    }
+  ]
+}
