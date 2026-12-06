@@ -1,0 +1,36 @@
+Liked (weight = recency-weighted full plays):
+                                              track_name            genres       language  weight
+track_id                                                                                         
+1HfxPaJggVwFsvOtHbVzMz             Live Like We're Dying        [acoustic]  english/other    0.30
+1MGIxsVtqK2npdPmI8Dj0D                      Goodbye Lulu  [acoustic, punk]  english/other    0.64
+1ZrnCyms7CBYsCvkkVIkt8                               記憶棉        [cantopop]      cantonese    5.63
+2c0K8HjwVT5hFpsq2zO5xb                二十世紀少年 - Unplugged        [cantopop]      cantonese    5.63
+47rsdYKDpxfxM41ELOzZhg               湘女多情(無電視劇"天龍八部"插曲)        [cantopop]      cantonese    5.44
+5hVKGw1OXBCEZgRWFUilk7  Still Falling For You - Acoustic        [acoustic]  english/other    0.25
+73Zqgqez3FbGjeGRhSkw0O      Kick Your Lawyer in the Face        [acoustic]  english/other    0.43 
+
+Skipped:
+                                                       track_name                             genres       language
+track_id                                                                                                           
+16Cs9KsHzgunxaEfGrXysG  Play Hard (feat. Ne-Yo & Akon) - New Edit                              [edm]  english/other
+1s2BVgfna5AW7LCw9rf02r                               Taal Se Taal                            [k-pop]         korean
+2GfARslWOjzRUtqCemkJmF                                First Class                   [hip-hop, k-pop]         korean
+2ecGP5xUE5126x6yHa7J6E                          Can't You See Me?                            [k-pop]         korean
+3ymULM6auJVgBj4A9TADlv                                   dooriyan           [edm, indian, indie-pop]          hindi
+4Aw8n6r2vuU0KUo1a2nftp                          Louder than bombs                            [k-pop]         korean
+4QVS8YCpK71R4FsxSMCjhP              Tie Me Down (with Elley Duhé)                       [edm, house]  english/other
+5BOGGfhRkPzaHIoXKzD4Bb     Surmayee Ankhiyon Mein - Happy Version                            [k-pop]         korean
+6RUKPb4LETWmmr3iAEQktW                   Something Just Like This  [dance, edm, electro, house, pop]  english/other
+6jgkEbmQ2F2onEqsEhiliL                           My Kind of Woman                       [edm, indie]  english/other 
+
+                 track_name           artists     genres  language       mood  like_sim  skip_sim  score
+千愁記舊情 (無線電視劇[射鵰英雄傳之華山論劍]插曲)         Roman Tam [cantopop] cantonese   mood_sad     0.809     0.017  0.792
+                       念念不忘          Juno Mak [cantopop] cantonese mood_angry     0.872     0.088  0.783
+                    男神與寇比力克 my little airport [cantopop] cantonese mood_angry     0.855     0.073  0.782
+              麥記最後一夜 - Live my little airport [cantopop] cantonese   mood_sad     0.818     0.036  0.782
+        誰可改變 - 電視劇《天師執位》主題曲          Alan Tam [cantopop] cantonese   mood_sad     0.837     0.058  0.779
+                 你叫我譯一首德國歌詞 my little airport [cantopop] cantonese   mood_sad     0.808     0.033  0.775
+                       青山黛瑪         Denise Ho [cantopop] cantonese   mood_sad     0.841     0.067  0.773
+                綠島小夜曲 - 修復版               林淑容 [cantopop] cantonese   mood_sad     0.810     0.036  0.773
+                 喫煙席 - Live my little airport [cantopop] cantonese   mood_sad     0.811     0.040  0.771
+              那陣時不知道 - Live my little airport [cantopop] cantonese   mood_sad     0.814     0.043  0.771

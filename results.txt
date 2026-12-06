@@ -1,0 +1,13 @@
+Random liked/disliked genres (150 listeners)
+               hit@10  skip@10
+gfg             0.747    0.009
+no_skip         1.000    0.009
+ours            0.997    0.000
+ours_no_genre   0.266    0.009 
+
+Near-miss pairs, similar sound but different language (150 listeners)
+               hit@10  skip@10
+gfg             0.722    0.066
+no_skip         1.000    0.007
+ours            1.000    0.000
+ours_no_genre   0.801    0.013
