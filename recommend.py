@@ -98,8 +98,8 @@ class Scorer:
         less_like = {t for t in less_like if t in self.pos}
         history = history[history.track_id.isin(self.pos)].copy()
         liked, skip_w, h = signals(history, self.library, less_like, graded)
-        li = np.array([self.pos[t] for t in liked.index])
-        self.pvec = np.asarray(X[li].T @ liked.values).ravel()
+        li = np.array([self.pos[t] for t in liked.index], dtype=int)
+        self.pvec = np.asarray(X[li].T @ liked.values).ravel() if len(li) else np.zeros(X.shape[1])
         self._update_like()
         self.skip_sim = np.zeros(len(df))
         for t, w in skip_w.items():
@@ -189,10 +189,14 @@ class Shuffle:
     def next(self):
         s = self.sc.scores()
         order = np.argsort(-s)
-        if self.rng.random() < self.explore:
-            i = int(self.rng.choice(order[self.POOL:self.EXPLORE_POOL]))
+        unheard = order[~np.isneginf(s[order])]
+        if len(unheard) == 0:
+            raise ValueError("No unheard tracks remaining in catalogue")
+        explore_pool = unheard[self.POOL:self.EXPLORE_POOL]
+        if self.rng.random() < self.explore and len(explore_pool) > 0:
+            i = int(self.rng.choice(explore_pool))
         else:
-            pool = order[:self.POOL]
+            pool = unheard[:self.POOL]
             p = np.exp((s[pool] - s[pool].max()) / self.TEMP)
             i = int(self.rng.choice(pool, p=p / p.sum()))
         self.sc.heard.add(i)  # played or skipped, it leaves the queue
