@@ -80,4 +80,47 @@ before = sc.like_sim[3]
 sc.add_play(3)
 assert sc.like_sim[3] > before
 
+# skip-only history (empty liked index) works on both sparse and dense matrices
+from recommend import Shuffle
+cat_full = cat.assign(track_name=["n"] * 5, genres=[["pop"]] * 5, language=["en"] * 5, feeling=["sad"] * 5)
+skip_only = pd.DataFrame([("a1", days(1), 5_000, True)], columns=["track_id", "ts", "ms_played", "skipped"])
+sc_sp = Scorer(cat_full, X, skip_only)
+assert np.all(sc_sp.pvec == 0) and np.all(sc_sp.like_sim == 0)
+assert len(sc_sp.top(3)) == 3
+
+# Shuffle.next with explore=1.0 on a catalogue smaller than POOL falls back to unheard tracks
+sh_small = Shuffle(Scorer(cat_full, X, h([("a1", days(1), 200_000, False)])), seed=0, explore=1.0)
+picked = sh_small.next()
+assert picked in {0, 2, 3, 4}  # "a1" (index 1) and "anchor" (index 0) -> anchor already heard
+assert picked != 1
+
+# Shuffle.next with explore=1.0 never samples already-heard tracks past index POOL
+n_big = 250
+cat_big = pd.DataFrame({
+    "track_id": [f"t{i}" for i in range(n_big)],
+    "artists": ["A"] * n_big,
+    "track_name": ["n"] * n_big,
+    "genres": [["pop"]] * n_big,
+    "language": ["en"] * n_big,
+    "feeling": ["sad"] * n_big,
+})
+X_big = sparse.identity(n_big, format="csr")
+sc_big = Scorer(cat_big, X_big, pd.DataFrame([("t0", NOW, 200_000, False)], columns=["track_id", "ts", "ms_played", "skipped"]))
+orig_heard = set(range(150, n_big))
+sc_big.heard = set(orig_heard)
+sh_big = Shuffle(sc_big, seed=0, explore=1.0)
+for _ in range(10):
+    i = sh_big.next()
+    assert i not in orig_heard
+
+# Shuffle.next raises ValueError when all tracks are heard
+sc_empty = Scorer(cat_full, X, h([("a1", days(1), 200_000, False)]))
+sc_empty.heard = set(range(len(cat_full)))
+try:
+    Shuffle(sc_empty).next()
+except ValueError as exc:
+    assert "No unheard tracks remaining" in str(exc)
+else:
+    raise AssertionError("Expected ValueError for exhausted queue")
+
 print("all checks passed")
