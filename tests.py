@@ -1,6 +1,14 @@
-"""Checks for the Liked Songs and same-singer rules: python tests.py"""
+"""Checks for the Liked Songs and same-singer rules, and downloads: python tests.py"""
+import os
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from tempfile import TemporaryDirectory
+from threading import Thread
+from urllib.error import ContentTooShortError
+
 import pandas as pd
 
+import features
+import learn_weights
 from recommend import (ARTIST_WINDOW_DAYS, LESS_LIKE_WEIGHT, LIBRARY_RESET_DAYS,
                        LATER_SKIP_RATIO, LIBRARY_SKIP_WEIGHT, signals)
 
@@ -14,6 +22,38 @@ def h(rows):
 
 def days(n):
     return NOW - pd.Timedelta(days=n)
+
+
+# an interrupted download must not leave a partial file that the next run trusts
+class CutOff(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Length", "1000")
+        self.end_headers()
+        self.wfile.write(b"track_id,x\n" if self.path.startswith("/cut") else b"x" * 1000)
+
+    def log_message(self, *args):
+        pass
+
+
+server = HTTPServer(("127.0.0.1", 0), CutOff)
+Thread(target=server.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{server.server_port}"
+with TemporaryDirectory() as tmp:
+    features.URL, features.PATH = f"{base}/cut", os.path.join(tmp, "cat", "dataset.csv")
+    learn_weights.MIRROR, learn_weights.DIR = f"{base}/cut?", os.path.join(tmp, "mssd")
+    for load in (features.load_catalogue, learn_weights.load):
+        try:
+            load()
+            raise AssertionError("a cut-off download must fail")
+        except ContentTooShortError:
+            pass
+    left = [f for _, _, files in os.walk(tmp) for f in files]
+    assert left == [], f"partial files left behind: {left}"
+
+    features.download(f"{base}/full", os.path.join(tmp, "new", "ok.csv"))
+    assert os.path.getsize(os.path.join(tmp, "new", "ok.csv")) == 1000
+server.shutdown()
 
 
 # a normal skip gets the full penalty and never expires

@@ -22,7 +22,6 @@ Usage: python learn_weights.py   (downloads ~57 MB on first run, ~1 min)
 """
 import json
 import os
-import urllib.request
 
 import numpy as np
 import pandas as pd
@@ -32,6 +31,8 @@ from sklearn.metrics import accuracy_score, roc_auc_score
 from sklearn.model_selection import GroupShuffleSplit
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler, normalize
+
+from features import download
 
 MIRROR = "https://raw.githubusercontent.com/MatejBevec/spotify-listening-modes/HEAD/mssd/"
 DIR = os.path.join(os.path.dirname(__file__), "data", "mssd")
@@ -46,11 +47,10 @@ RECENT = 3
 
 
 def load():
-    os.makedirs(DIR, exist_ok=True)
     for f in ["log_mini.csv", "tf_mini.csv"]:
         if not os.path.exists(os.path.join(DIR, f)):
             print("downloading", f)
-            urllib.request.urlretrieve(MIRROR + f, os.path.join(DIR, f))
+            download(MIRROR + f, os.path.join(DIR, f))
     log = pd.read_csv(os.path.join(DIR, "log_mini.csv"))
     tf = pd.read_csv(os.path.join(DIR, "tf_mini.csv")).set_index("track_id")
     return log, tf
