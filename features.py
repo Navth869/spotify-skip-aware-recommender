@@ -75,11 +75,22 @@ def feeling_of(genres, valence, energy, danceability, tempo):
     return "intense" if arousal >= 0.6 else "sad"
 
 
+def download(url, path):
+    """Fetch to a temporary name, so `path` only ever exists as a complete file."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    part = path + ".part"
+    try:
+        urllib.request.urlretrieve(url, part)
+        os.replace(part, path)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+
+
 def load_catalogue():
     if not os.path.exists(PATH):
-        os.makedirs(os.path.dirname(PATH), exist_ok=True)
         print("downloading catalogue ...")
-        urllib.request.urlretrieve(URL, PATH)
+        download(URL, PATH)
     df = pd.read_csv(PATH, index_col=0).dropna(subset=["track_name", "artists"])
     # the same track appears once per genre: merge into one row with all genres
     genres = df.groupby("track_id")["track_genre"].agg(lambda s: sorted(set(s)))
